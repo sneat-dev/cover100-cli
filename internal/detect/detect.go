@@ -4,6 +4,7 @@ package detect
 
 import (
 	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -211,7 +212,7 @@ func readPackageJSON(path string) (packageJSON, error) {
 	if err != nil {
 		return pkg, err
 	}
-	if err = json.Unmarshal(data, &pkg); err != nil {
+	if err = jsonv2.Unmarshal(data, &pkg, json.DefaultOptionsV1()); err != nil {
 		return pkg, fmt.Errorf("parse %s: %w", path, err)
 	}
 	return pkg, nil

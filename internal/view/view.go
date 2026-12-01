@@ -11,6 +11,7 @@ package view
 import (
 	"bytes"
 	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"fmt"
 	"io/fs"
 	"strings"
@@ -71,7 +72,7 @@ func Standalone(assets fs.FS, report []byte) ([]byte, error) {
 // embedJSON validates the report and returns it as a script-safe JSON literal.
 func embedJSON(report []byte) ([]byte, error) {
 	var probe map[string]any
-	if err := json.Unmarshal(report, &probe); err != nil {
+	if err := jsonv2.Unmarshal(report, &probe, json.DefaultOptionsV1()); err != nil {
 		return nil, fmt.Errorf("report is not valid JSON: %w", err)
 	}
 	// A JSON string may legally escape "/" as "\/", which is what stops a
