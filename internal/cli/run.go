@@ -1,8 +1,11 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"encoding/json/jsontext"
+	jsonv2 "encoding/json/v2"
 	"fmt"
 	"io/fs"
 	"net/url"
@@ -62,8 +65,28 @@ var logusOnce sync.Once
 // makes those guards provable instead of permanently unexercised.
 var (
 	absPath       = filepath.Abs
-	marshalReport = json.MarshalIndent
+	marshalReport = marshalReportJSON
 )
+
+// marshalReportJSON preserves MarshalIndent's arbitrary prefix and indentation.
+// The native encoder owns JSON formatting; only its leading indentation tabs
+// are expanded here, since jsontext's indent options accept spaces/tabs only.
+func marshalReportJSON(value any, prefix, indent string) ([]byte, error) {
+	raw, err := jsonv2.Marshal(value, json.DefaultOptionsV1(), jsontext.WithIndent("\t"))
+	if err != nil {
+		return nil, err
+	}
+	lines := bytes.Split(raw, []byte{'\n'})
+	for i := 1; i < len(lines); i++ {
+		line := lines[i]
+		depth := 0
+		for depth < len(line) && line[depth] == '\t' {
+			depth++
+		}
+		lines[i] = []byte(prefix + strings.Repeat(indent, depth) + string(line[depth:]))
+	}
+	return bytes.Join(lines, []byte{'\n'}), nil
+}
 
 // collectOptions mirrors the command's flags.
 type collectOptions struct {
@@ -384,9 +407,11 @@ func serveReport(
 
 // encodeSummary writes the machine-readable summary and nothing else.
 func encodeSummary(cmd *cobra.Command, sum summary) error {
-	enc := json.NewEncoder(cmd.OutOrStdout())
-	enc.SetIndent("", "  ")
-	if err := enc.Encode(sum); err != nil {
+	raw, err := marshalReportJSON(sum, "", "  ")
+	if err != nil {
+		return exitcode.UnexpectedErrorCause("encoding the summary", err)
+	}
+	if _, err := cmd.OutOrStdout().Write(append(raw, '\n')); err != nil {
 		return exitcode.UnexpectedErrorCause("encoding the summary", err)
 	}
 	return nil

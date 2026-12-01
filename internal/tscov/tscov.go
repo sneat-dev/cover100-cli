@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -272,7 +273,7 @@ type istanbulFile struct {
 // the document are absolute; files outside root are skipped.
 func ParseIstanbul(data []byte, root string) ([]model.FileCoverage, []string, error) {
 	var raw map[string]istanbulFile
-	if err := json.Unmarshal(data, &raw); err != nil {
+	if err := jsonv2.Unmarshal(data, &raw, json.DefaultOptionsV1()); err != nil {
 		return nil, nil, err
 	}
 
