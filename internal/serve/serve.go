@@ -161,12 +161,22 @@ func (s *Server) Close() error {
 // only when no launcher could be started; a launcher that starts but fails is
 // the user's environment, not a cover100 failure, so the URL is always printed.
 func OpenBrowser(url string) error {
+	_, err := startBrowser(url)
+	return err
+}
+
+// startBrowser also exposes completion for callers that must wait for reaping.
+func startBrowser(url string) (<-chan struct{}, error) {
 	cmd := browserCommand(url)
 	if err := cmd.Start(); err != nil {
-		return fmt.Errorf("opening %s: %w", url, err)
+		return nil, fmt.Errorf("opening %s: %w", url, err)
 	}
 	// Reap the launcher so it does not linger as a zombie; its exit status is
 	// irrelevant to us.
-	go func() { _ = cmd.Wait() }()
-	return nil
+	done := make(chan struct{})
+	go func() {
+		_ = cmd.Wait()
+		close(done)
+	}()
+	return done, nil
 }

@@ -407,19 +407,19 @@ func TestOpenBrowser_StartsTheLauncherWithTheURL(t *testing.T) {
 	t.Setenv("COVER100_OPEN_MARKER", marker)
 
 	const url = "http://127.0.0.1:9999/?data=/coverage.json"
-	if err := OpenBrowser(url); err != nil {
+	done, err := startBrowser(url)
+	if err != nil {
 		t.Fatalf("OpenBrowser(%q) error = %v", url, err)
 	}
 
-	// OpenBrowser reaps the launcher in the background, so wait for the stub's
-	// marker rather than assuming it has already been written.
-	deadline := time.Now().Add(5 * time.Second)
-	var got []byte
-	for time.Now().Before(deadline) {
-		if got, _ = os.ReadFile(marker); len(got) > 0 {
-			break
-		}
-		time.Sleep(10 * time.Millisecond)
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("launcher was not reaped")
+	}
+	got, err := os.ReadFile(marker)
+	if err != nil {
+		t.Fatal(err)
 	}
 	if strings.TrimSpace(string(got)) != url {
 		t.Errorf("stub launcher received %q, want the URL %q", strings.TrimSpace(string(got)), url)
